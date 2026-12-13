@@ -1392,6 +1392,38 @@ function initFeed(){
   }catch(e){ FEED.online=false; FEED.error=String(e); }
 }
 
+/* ---------- approved news from Supabase ---------- */
+async function initSupabaseNews(){
+  try{
+    const [{ createClient }, config] = await Promise.all([
+      import('https://esm.sh/@supabase/supabase-js@2'),
+      import('./supabase/config.js')
+    ]);
+    const client = createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY);
+    const { data, error } = await client.from('news_items')
+      .select('id,published_date,category,segment,title_zh,title_en,summary_zh,summary_en,points_zh,points_en,source_name,source_url')
+      .eq('status','published')
+      .order('published_date',{ascending:false});
+    if(error) throw error;
+    const items=(data||[]).map(row=>({
+      date:row.published_date,
+      cat:row.category,
+      seg:row.segment||'BOTH',
+      tz:row.title_zh,
+      te:row.title_en||row.title_zh,
+      sz:row.summary_zh||row.title_zh,
+      se:row.summary_en||row.summary_zh||row.title_zh,
+      pz:Array.isArray(row.points_zh)?row.points_zh:[],
+      pe:Array.isArray(row.points_en)?row.points_en:[],
+      org:row.source_name||'—',
+      url:row.source_url||'',
+      tags:[],biz:[],sub:''
+    }));
+    const added=mergeNews(items);
+    if(added){ renderStatic(); renderList(); }
+  }catch(e){ console.warn('Supabase published news could not be loaded:',e); }
+}
+
 /* ---------- welcome / interactive 3D cube（需求 10） ---------- */
 let W = {ax:-18, ay:28, vx:0, vy:0, drag:false, px:0, py:0, raf:0};
 function renderWelcome(){
@@ -1475,6 +1507,7 @@ applyLocalNews();
 renderStatic();
 renderList();
 initFeed();
+initSupabaseNews();
 initWelcome();
 </script>
 </body>
